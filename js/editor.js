@@ -49,7 +49,7 @@ function viewProgram(){const p=P(),iss=programIssues(p);const rot=(p.rotation||{
  const emRow=id=>{const e=EMOM(id),f=info({kind:'emom',ref:id});return `<button class="day-row lib-row" data-a="emEd" data-id="${esc(id)}"><span class="dr-ic" style="${icStyle(f.cat)}">${esc(f.ic)}</span><span class="dr-t"><b>${esc(f.short)}</b><small>${esc(`${emN(e)} min · ${e.st.length} stations × ${e.rounds} rounds`)}</small><span class="tags">${f.tag==='Original'?'<span class="pill ok">Original</span>':`<span class="pill">${esc(f.tag)}</span>`}${rot.includes(id)?'<span class="pill">In rotation</span>':''}</span></span><span class="go">${FWD}</span></button>`};
  return `<div class="row-b"><h1 style="margin-bottom:4px">Program</h1><span class="pill">v${p.version}</span></div>
  <p class="muted small" style="margin-top:0">${esc(activeProfile().name)} · saved ${esc(fmtAgo(p.updatedAt))}${p.label?` — ${esc(p.label)}`:''}. Every change is saved as a version you can restore. Logged sessions never change.</p>
- <div class="mhead">Strength days</div>${p.dayOrder.filter(DAY).map(dayRow).join('')||'<p class="muted small">No strength days yet.</p>'}
+ ${typeof aiHubCard==='function'?aiHubCard():''}<div class="mhead">Strength days</div>${p.dayOrder.filter(DAY).map(dayRow).join('')||'<p class="muted small">No strength days yet.</p>'}
  <button class="btn ghost sm full" data-a="dayNew" style="margin:0 0 8px">+ New strength day</button>
  <div class="mhead">EMOMs</div>
  <section class="card"><div class="row-b"><div style="min-width:0"><b>Weekly EMOM rotation</b><div class="muted small">${rot.length?esc(rot.filter(EMOM).map(id=>EMOM(id).short||id).join(' → ')):'Empty — Wednesday falls back to your pick'}</div>${tw?`<div class="small" style="margin-top:4px">This week: <b>${esc(EMOM(tw).short||tw)}</b>${nw&&nw!==tw?` <span class="muted">· next: ${esc(EMOM(nw).short||nw)}</span>`:''}</div>`:''}</div><button class="btn sm ghost" data-a="rotEd">Edit</button></div></section>
@@ -94,7 +94,7 @@ function viewDayEd(){const e=S.ed,d=e.obj,ctx=dayCtx(edProg(),d.id,d.ex),inSess=
  <p class="muted small" style="margin-bottom:0">${wds?`On your weekly schedule: ${esc(wds)}${ctx.before.size?` · the day before ${esc([...ctx.before].map(x=>SPORTS[x]).join(' / '))}`:''}.`:'Not on your weekly schedule yet.'}</p></section>
  <div class="mhead">Exercises</div>
  ${d.ex.map((s,i)=>slotCard(s,i,d.ex.length,ctx)).join('')||'<p class="muted small">No exercises yet.</p>'}
- <button class="btn ghost full" data-a="edAddEx" style="margin-top:0">+ Add exercise</button>
+ <button class="btn ghost full" data-a="edAddEx" style="margin-top:0">+ Add exercise</button>${typeof aiDayBtn==='function'?aiDayBtn():''}
  ${saveBar()}
  ${e.isNew?'':`<div class="btn-row" style="margin-top:4px"><button class="btn ghost sm" data-a="dayStart">Start now</button><button class="btn ghost sm" data-a="daySched">Add to a day…</button><button class="btn ghost sm" data-a="dayDup">Duplicate</button></div><button class="btn danger full" data-a="dayDel">Delete this day</button>`}`}
 async function saveDay(){const e=S.ed,d=e.obj;d.name=String(d.name||'').trim();if(!d.name){toast('Give the day a name');return false}
@@ -120,6 +120,7 @@ function viewSwap(){const d=S.ed.obj,i=S.swap.i,s=d.ex[i];if(!s)return'';const o
  ${anc.map(a=>`<p class="caution">“${esc(a)}” — this is one of your anchors. Swapping it is allowed, but double-check.</p>`).join('')}
  <p class="muted small">Ranked offline from your library using your Training Profile: movement pattern, muscles, equipment, how it's logged, fatigue and lower-back load for where this day sits in your week, your sports and your rules.</p>
  <div class="mhead">Best matches</div>${top.map((r,k)=>candCard(r,k,false)).join('')||'<p class="muted small">No close matches that fit your rules and equipment.</p>'}
+ ${typeof aiSwapSection==='function'?aiSwapSection():''}
  ${S.swap.all?`<div class="mhead">Other related exercises</div>${others.map(r=>candCard(r,null,!!r.excluded)).join('')}`:`<button class="btn ghost full" data-a="swapAll">Show ${others.length} more related exercises</button>`}
  <button class="btn ghost full" data-a="swapSearch">Search the whole library</button>`}
 async function applySwap(id){const d=S.ed.obj,i=S.swap?S.swap.i:S.pickEx&&S.pickEx.i,s=d.ex[i];if(!s)return;const o=EX(s.exId),n=EX(id);if(!n)return;
@@ -292,6 +293,7 @@ const PROG_EXAMPLE=`{
 }`;
 function viewProgIO(){return `${sessionHeader('Import / export program','JSON in the app\'s own format')}
  <section class="card"><h3>Export</h3><p class="muted small">Your days, EMOMs, rotation, weekly schedule and lists, plus any custom exercises they use. Workout history isn't included — that's in the full backup under History.</p><button class="btn primary full" data-a="progExport">Export program JSON</button></section>
+ ${typeof aiImportCard==='function'?aiImportCard():''}
  <section class="card"><h3>Import</h3><p class="muted small">You'll see a preview with every change, any exercise that couldn't be matched to the library, and anything that breaks your rules — nothing changes until you confirm. Your current program stays in version history.</p>
  <label class="btn ghost full" for="progf">Choose a JSON file</label><input id="progf" class="vh" type="file" accept=".json,application/json" data-in="progImport">
  <details class="cue"><summary>Format</summary><pre class="code">${esc(PROG_EXAMPLE)}</pre><p class="small muted">Exercises can be given by <b>exId</b> (library ID) or <b>name</b> (matched against names and aliases). Days and EMOMs can be an array or an object keyed by ID. Optional: week (7 arrays), rotation, mobility, warmup.</p></details></section>`}

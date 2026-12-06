@@ -111,7 +111,7 @@ function viewOnb(){const o=S.onb,a=o.a,act=a.type==='activity';
   <p class="muted small" style="margin-top:0">Templates are adapted to your equipment and limits — you'll see every change before anything is created. Everything stays editable.</p>
   ${TEMPLATES.filter(t=>t.type!=='activity'&&t.id!=='blank').sort((x,y)=>(rec.includes(y.id)?1:0)-(rec.includes(x.id)?1:0)).map(t=>card(t.id,t.name,t.sub,rec[0]===t.id?'Suggested':'')).join('')}
   ${others.map(p=>card('copy:'+p.id,`Copy ${p.name}'s program`,'Their days and schedule, adapted to your equipment and limits. Their rules and history aren\'t copied.')).join('')}
-  ${card('ai','Build with AI','A starter program written for your answers, shown as a proposal to review.','Coming next update',true)}
+  ${typeof aiAvailable==='function'&&aiAvailable()?`<button class="opt ai-opt" style="width:100%;margin-bottom:8px;min-height:0;padding:14px" data-a="aiBuild" ${S.aiBusy?'disabled':''}><b>✨ Build with AI</b><small>A starter program written for your answers and limits, shown as a proposal you review before anything is created.</small></button>${aiBusyCard()}`:card('ai','Build with AI','Sign in under Account & sync and be online to have the AI write a starter program for these answers.','Needs sign-in',true)}
   ${card('blank','Blank program','Start empty and build your own days, or import a program file.')}
   <button class="btn ghost full" data-a="onbBack">Back</button>`}
  const r=onbProgram(),p=r.prog;
@@ -124,7 +124,7 @@ function viewOnb(){const o=S.onb,a=o.a,act=a.type==='activity';
 async function onbCreate(){const o=S.onb,a=o.a;const name=a.name.trim();if(!name){toast('Add a name');return}
  const act=a.type==='activity',id=o.target||'p'+uid();
  const prof={...(o.target?profById(o.target):{}),id,name,type:act?'activity':'training',color:a.color,createdAt:(o.target&&profById(o.target).createdAt)||Date.now(),updatedAt:Date.now()};delete prof.needsSetup;
- let prog,label;if(act){prog=normalizeProgram(clone(TEMPLATES.find(t=>t.id==='activity').program));label='Activity only'}else{const r=onbProgram();prog=r.prog;label=r.label}
+ let prog,label;if(act){prog=normalizeProgram(clone(TEMPLATES.find(t=>t.id==='activity').program));label='Activity only'}else if(o.aiProg){prog=o.aiProg;label='Built with AI'}else{const r=onbProgram();prog=r.prog;label=r.label}
  prog={...prog,version:1,updatedAt:Date.now(),label,emoms:prog.emoms||{},emomOrder:prog.emomOrder||[]};
  const tp=act?{...blankTraining(name),equipment:[]}:trainingFrom(a);
  const F=fullFlat();F.profiles=(F.profiles||[]).filter(p=>p.id!==id).concat(prof);
