@@ -206,7 +206,7 @@ function viewEmEd(){const e=S.ed,x=e.obj,inSess=S.draft&&S.draft.kind==='emom'&&
   <div class="slot-tools"><button class="ib" data-a="stUp" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">${UP}</button><button class="ib" data-a="stDown" data-i="${i}" ${i===x.st.length-1?'disabled':''} aria-label="Move down">${DOWN}</button><button class="ib" data-a="stLib" data-i="${i}">Library</button><button class="ib bad" data-a="stRm" data-i="${i}" ${x.st.length<=1?'disabled':''}>Remove</button></div></section>`).join('')}
  <button class="btn ghost full" data-a="stAdd" style="margin-top:0">+ Add station</button>
  ${saveBar()}
- ${e.isNew?'':`<div class="btn-row" style="margin-top:4px"><button class="btn ghost sm" data-a="emStart">Start now</button><button class="btn ghost sm" data-a="emSched">Add to a day…</button>${x.original&&SEED_EMOMS[x.id]?'<button class="btn ghost sm" data-a="emOrig">Restore original</button>':''}</div><button class="btn danger full" data-a="emDel">Delete this EMOM</button>`}`}
+ ${e.isNew?'':`<div class="btn-row" style="margin-top:4px"><button class="btn ghost sm" data-a="emEdStart">Start now</button><button class="btn ghost sm" data-a="emEdSched">Add to a day…</button>${x.original&&SEED_EMOMS[x.id]?'<button class="btn ghost sm" data-a="emOrig">Restore original</button>':''}</div><button class="btn danger full" data-a="emDel">Delete this EMOM</button>`}`}
 async function saveEmom(){const e=S.ed,x=e.obj;x.name=String(x.name||'').trim();if(!x.name){toast('Give the EMOM a name');return false}
  x.short=String(x.short||'').trim()||x.name;x.finisher=String(x.finisher||'').trim()||null;x.st=x.st.map(s=>{const o={...s,name:String(s.name||'').trim()||'Station',target:String(s.target||'')};if(!o.load){delete o.load;delete o.unit}return o});
  const next=clone(P());next.emoms[x.id]=clone(x);if(!next.emomOrder.includes(x.id))next.emomOrder.push(x.id);
@@ -395,8 +395,8 @@ Object.assign(ACT,{
  stRm:D=>{const st=S.ed.obj.st;if(st.length>1){st.splice(+D.i,1);markDirty();render()}},
  stAdd:()=>{S.ed.obj.st.push({name:'Station '+(S.ed.obj.st.length+1),target:''});markDirty();render()},
  stLib:D=>{S.pickEx={mode:'station',i:+D.i};S.libQ='';S.libPat='';edGo('exPick')},
- emStart:async()=>{if(S.ed.dirty&&!await ask('Start without saving?','The session uses the last saved version of this EMOM.','Start'))return;const id=S.ed.obj.id;S.ed=null;S.vstack=[];openSession('emom',id,localDate())},
- emSched:()=>scheduleItem({kind:'emom',ref:S.ed.obj.id}),
+ emEdStart:async()=>{if(S.ed.dirty&&!await ask('Start without saving?','The session uses the last saved version of this EMOM.','Start'))return;const id=S.ed.obj.id;S.ed=null;S.vstack=[];openSession('emom',id,localDate())},
+ emEdSched:()=>scheduleItem({kind:'emom',ref:S.ed.obj.id}),
  emOrig:()=>{const id=S.ed.obj.id,e=SEED_EMOMS[id];if(!e)return;S.ed.obj={...clone(e),rules:EMOM_RULES_ORIG+' '+EMOM_HOWTO_ORIG};markDirty();render();toast('Original loaded — tap Save to keep it')},
  emDel:async()=>{const x=S.ed.obj;if(!await ask(`Delete ${x.name}?`,'Logged EMOM sessions stay in History. It\'s taken off the rotation and your weekly schedule (past weeks are unchanged). You can bring it back from version history.','Delete','danger'))return;
   const next=clone(P());delete next.emoms[x.id];next.emomOrder=next.emomOrder.filter(i=>i!==x.id);next.rotation.order=next.rotation.order.filter(i=>i!==x.id);next.week=next.week.map(items=>items.filter(it=>!(it.kind==='emom'&&it.ref===x.id)));
@@ -452,4 +452,4 @@ function onEdField(ev){const el=ev.target,k=el.dataset&&el.dataset.in;if(!EDIT_I
   markDirty()}}
 document.addEventListener('input',onEdField);document.addEventListener('change',onEdField);
 
-boot().catch(e=>{console.error(e);$('#app').innerHTML=`<section class="card banner err"><b>Something went wrong starting the app</b><p class="small muted">${esc(e&&e.message)}</p><p class="small muted">Your data has not been deleted. Try reloading.</p></section>`});
+// boot() runs from the end of sync.js, the last script

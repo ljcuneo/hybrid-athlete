@@ -6,7 +6,7 @@
    Everything belongs to a profile (S.pid). Per-profile values are stored under "p:<profileId>:<key>".
    Legacy v1 data (localStorage "hybridAthleteLogV1") is copied, never deleted.
    ========================================================================= */
-const APP_VERSION='3.0.0', SCHEMA=3, LOG_SCHEMA=2, PROGRAM_SCHEMA=1;
+const APP_VERSION='3.1.0', SCHEMA=3, LOG_SCHEMA=2, PROGRAM_SCHEMA=1;
 const DB_NAME='hybrid-athlete', MIRROR='hybridAthleteV3Mirror', MIRROR_V2='hybridAthleteV2Mirror', ACTIVE_KEY='hybridAthleteActiveProfile', LEGACY='hybridAthleteLogV1', LEGACY_DRAFT='hybridAthleteDraftV1';
 
 /* ---------- helpers ---------- */
@@ -156,6 +156,8 @@ function seedTraining(name){return{
  notes:'Supersets must be practical in a busy gym. Grip and core matter: dead hangs, carries, L-sits, hollow holds, ab wheel, Pallof press. Toes-to-bar warm-up (3 slow reps) before sessions.',
  schedule:'Mon A · Tue B · Wed EMOM (rotating A/B/C) · Thu C · Fri surf (flexible) · Sat recovery · Sun soccer. Recover before Sunday.',
  updatedAt:Date.now()}}
+function blankProgram(){return{schema:PROGRAM_SCHEMA,version:1,updatedAt:Date.now(),label:'New program',days:{},dayOrder:[],emoms:{},emomOrder:[],rotation:{order:[],anchor:mondayOf()},week:[[],[],[],[],[],[],[]],mobility:clone(SEED_MOBILITY),warmup:clone(SEED_WARMUP)}}
+function blankTraining(name){return{name:name||'',goals:'',sports:[],sportNotes:'',experience:'beginner',daysPerWeek:3,sessionMin:60,equipment:Object.keys(EQUIP),focus:[],rules:[],notes:'',schedule:'',updatedAt:Date.now()}}
 // which EMOM the rotation lands on for a given date
 function rotFor(ds,prog=P()){const r=prog&&prog.rotation||{},order=(r.order||[]).filter(id=>prog.emoms[id]);if(!order.length)return null;
  const w=Math.round((dOf(mondayOf(ds))-dOf(r.anchor||mondayOf(ds)))/(7*864e5));return order[((w%order.length)+order.length)%order.length]}
@@ -209,7 +211,7 @@ const Store={mode:'memory',db:null,
  // several keys (and optional unmirrored raw keys) in ONE transaction — all or nothing
  async putMany(pairs,raw=[]){const ts=mirror();if(this.mode==='idb')await this._tx(['meta'],'readwrite',t=>{const s=t.objectStore('meta');pairs.forEach(([k,v])=>{if(v==null)s.delete(mk(k));else s.put(v,mk(k))});raw.forEach(([k,v])=>{if(v==null)s.delete(k);else s.put(v,k)});s.put(ts,'savedAt')})},
  async putRaw(k,v){if(this.mode==='idb')await this._tx(['meta'],'readwrite',t=>t.objectStore('meta').put(v,k))}, // not mirrored (large snapshot)
- async replaceAll(){const ts=mirror();if(this.mode!=='idb')return;await this._tx(['logs','meta'],'readwrite',t=>{const L=t.objectStore('logs'),M=t.objectStore('meta');L.clear();M.clear();allLogs().forEach(l=>L.put(l));Object.entries(flatMeta()).forEach(([k,v])=>M.put(v,k));Object.entries(S.versions).forEach(([pid,list])=>{if(Array.isArray(list)&&list.length)M.put(list,`p:${pid}:versions`)});if(S.preBackup)M.put(S.preBackup,'preUpdateBackup');M.put(ts,'savedAt')})}};
+ async replaceAll(){const ts=mirror();if(this.mode!=='idb')return;await this._tx(['logs','meta'],'readwrite',t=>{const L=t.objectStore('logs'),M=t.objectStore('meta');L.clear();M.clear();allLogs().forEach(l=>L.put(l));Object.entries(flatMeta()).forEach(([k,v])=>M.put(v,k));Object.entries(S.versions).forEach(([pid,list])=>{if(Array.isArray(list)&&list.length)M.put(list,`p:${pid}:versions`)});if(S.preBackup)M.put(S.preBackup,'preUpdateBackup');if(S.sync)M.put(S.sync,'syncState');M.put(ts,'savedAt')})}};
 function okSaved(){S.lastSaved=Date.now();if(S.storageError){S.storageError=null;const b=$('#banner-err');if(b)b.remove()}}
 const errBanner=()=>`<section class="card banner err" id="banner-err"><b>Storage problem</b><p class="small muted">${esc(S.storageError)}</p><button class="btn sm warm" data-a="export">Export backup now</button></section>`;
 function fail(e,msg){console.error(e);S.storageError=(msg||'Couldn\'t save to this device.')+(e&&e.name==='QuotaExceededError'?' Storage is full.':'');toast(S.storageError);
@@ -430,7 +432,7 @@ function newStrengthDraft(ref,date){const day=DAY(ref)||DAY(P().dayOrder[0]);
 function lastEmomLoads(v){const l=S.logs.filter(x=>x.variant===v&&Array.isArray(x.stations)).sort(sortDesc)[0];const o={};if(l)l.stations.forEach((s,i)=>{if(s.load!==''&&s.load!=null)o[i]=String(s.load)});return o}
 function newEmomDraft(v,date){const e=clone(EMOM(v));return{id:uid(),kind:'emom',ref:v,date,startedAt:Date.now(),updatedAt:Date.now(),notes:'',emom:{def:e,grid:e.st.map(()=>Array(e.rounds).fill(false)),loads:lastEmomLoads(v),finisher:false,timer:{start:null,pausedAt:null,paused:0,lastIdx:0,done:false}}}}
 function newActDraft(kind,date){return{id:uid(),kind,ref:kind,date,startedAt:Date.now(),updatedAt:Date.now(),notes:'',
- f:{duration:'',intensity:kind==='recovery'?'easy':'moderate',conditions:'',tags:[],status:'completed',recoveryType:'rest',activity:'Climbing'},
+ f:{duration:'',intensity:kind==='recovery'?'easy':'moderate',conditions:'',tags:[],status:'completed',recoveryType:'rest',activity:activeProfile().type==='activity'?'Walk':'Climbing',distance:'',unit:prefUnit()},
  mob:Array(MOB().length).fill(false),warm:Array(WARM().length).fill(false)}}
 function newRunDraft(rt,date,tplId){const r=RUNS[rt]?rt:'easy',def=(S.meta.runDefaults||{})[r]||{},t=r==='tempo'?(ivGet(tplId)||ivAll()[0]):null;
  return{id:uid(),kind:'run',ref:r,tpl:t?t.id:null,structure:t?{...t}:null,date,startedAt:Date.now(),updatedAt:Date.now(),notes:'',
@@ -618,11 +620,15 @@ function viewRecovery(){const d=S.draft,rt=d.f.recoveryType,md=d.mob.filter(Bool
  <section class="card">${dateField(d)}${rt==='walk'||rt==='mobility'?durField(d,[10,20,30,45]):''}</section>
  <label class="lbl" for="snotes">Notes</label><textarea id="snotes" data-in="notes" placeholder="Sleep, soreness, energy…">${esc(d.notes)}</textarea>
  <button class="btn primary full big" data-a="finish">Save recovery</button><button class="btn danger full" data-a="discard">Discard</button>`}
-function viewActivity(){const d=S.draft,acts=['Climbing','Hiking','Run','Bike','Swim','Other'];
- return `${sessionHeader('Other activity','Climbing, hikes, extra sessions')}
+const isActProfile=()=>activeProfile().type==='activity';
+const ACT_KINDS=['Walk','Run','Hike','Fetch','Swim','Other'];
+function viewActivity(){const d=S.draft,act=isActProfile(),acts=act?ACT_KINDS:['Climbing','Hiking','Run','Bike','Swim','Other'];
+ return `${sessionHeader(act?'Log activity':'Other activity',act?activeProfile().name:'Climbing, hikes, extra sessions')}
  <section class="card"><label class="lbl">Activity</label><div class="chips">${acts.map(a=>`<button class="chip ${d.f.activity===a?'on':''}" data-a="seg" data-k="activity" data-v="${a}">${a}</button>`).join('')}</div>
- ${dateField(d)}${durField(d,[30,60,90,120])}<label class="lbl">Intensity</label>${seg('intensity',INTENS,d.f.intensity)}</section>
- <label class="lbl" for="snotes">Notes</label><textarea id="snotes" data-in="notes" placeholder="Grades, route, how it felt…">${esc(d.notes)}</textarea>
+ ${dateField(d)}${durField(d,act?[15,30,45,60]:[30,60,90,120])}
+ <label class="lbl" for="adist">Distance <span class="muted">· optional</span></label><div class="grid2"><input id="adist" type="text" inputmode="decimal" data-in="f" data-k="distance" value="${esc(d.f.distance||'')}" placeholder="e.g. 2.5">${seg('unit',[['mi','mi'],['km','km']],d.f.unit||prefUnit())}</div>
+ <label class="lbl">Intensity</label>${seg('intensity',INTENS,d.f.intensity)}</section>
+ <label class="lbl" for="snotes">Notes</label><textarea id="snotes" data-in="notes" placeholder="${act?'Where you went, how it felt, good boy moments…':'Grades, route, how it felt…'}">${esc(d.notes)}</textarea>
  <button class="btn primary full big" data-a="finish">Save activity</button><button class="btn danger full" data-a="discard">Discard</button>`}
 function buildActLog(d){const f=d.f,dur=num(f.duration);
  if(d.kind!=='recovery'&&f.status!=='skipped'&&!(dur>0)){toast('Add a duration in minutes');$('#sdur')?.focus();return null}
@@ -630,7 +636,7 @@ function buildActLog(d){const f=d.f,dur=num(f.duration);
  if(d.kind==='surf')return{...base,name:'Surf',intensity:f.intensity,status:f.status,conditions:f.conditions||'',tags:f.tags.slice(),mobilityDone:d.mob.filter(Boolean).length};
  if(d.kind==='soccer')return{...base,name:'Soccer',intensity:f.intensity,status:f.status,warmupDone:d.warm.filter(Boolean).length};
  if(d.kind==='recovery'){const r=REC.find(x=>x[0]===f.recoveryType)||REC[0];return{...base,name:'Recovery · '+r[1],status:'completed',recoveryType:f.recoveryType,intensity:'easy',mobilityDone:f.recoveryType==='mobility'?d.mob.filter(Boolean).length:undefined}}
- return{...base,name:f.activity||'Activity',intensity:f.intensity,status:'completed'}}
+ const dist=num(f.distance);return{...base,name:f.activity||'Activity',activity:f.activity||'Other',intensity:f.intensity,status:'completed',...(dist>0?{distance:dist,distUnit:f.unit==='km'?'km':'mi'}:{})}}
 
 /* ---------- running ---------- */
 const rtSegEl=t=>t.segStart?((t.pausedAt||Date.now())-t.segStart)/1000:0;
@@ -725,14 +731,14 @@ function viewDash(){const today=localDate(),days=weekView(),td=days.find(d=>d.to
  const resume=S.draft&&!td.items.some(it=>it.st==='active')?resumeCard():'';
  const R=34,C=2*Math.PI*R,pct=sc.planned?Math.min(1,sc.done/sc.planned):0;
  const bd=[['Strength',...sc.cat.strength],['Conditioning',...sc.cat.cond],['Surf',...sc.cat.surf],['Soccer',...sc.cat.soccer]].filter(x=>x[2]>0);
- return `<div class="row-b"><div class="eyebrow">${esc(dTxt)}</div><span class="pill" title="App version">v${APP_VERSION}</span></div><h1>Today</h1>${resume}${todaySection(td)}
+ return `<div class="eyebrow">${esc(dTxt)}</div><h1>Today</h1>${typeof welcomeCard==='function'?welcomeCard():''}${resume}${todaySection(td)}
  <section class="card"><div class="row-b" style="margin-bottom:12px"><h3>This week</h3><button class="btn sm ghost" data-a="tab" data-t="week">Plan week</button></div>
  ${strip(days)}
  <div class="legend"><span><i style="background:var(--ac)"></i>Done</span><span><i style="background:var(--warm)"></i>In progress</span><span><i style="border:2px solid var(--tx)"></i>Today</span><span><i style="border:2px dashed var(--dim)"></i>Optional / rest</span></div></section>
  <section class="card"><div class="ringwrap"><svg class="ring" viewBox="0 0 84 84" role="img" aria-label="${sc.done} of ${sc.planned} planned sessions done"><circle cx="42" cy="42" r="${R}" fill="none" stroke="var(--s3)" stroke-width="9"/><circle cx="42" cy="42" r="${R}" fill="none" stroke="var(--ac)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="49" text-anchor="middle">${sc.done}/${sc.planned}</text></svg>
  <div class="breakdown">${bd.map(([l,v,m])=>`<div class="${v>=m?'full':''}"><span>${l}</span><b>${v}/${m}</b></div>`).join('')}${sc.extra?`<div class="full"><span>Extra</span><b>+${sc.extra}</b></div>`:''}</div></div><p class="muted small" style="margin-bottom:0">Planned sessions this week. Skipped, optional and recovery sessions never count against you.</p></section>
  <div class="tiles"><button class="tile" data-a="start" data-k="run" data-r="easy"><b><span class="tg" style="background:var(--pink)"></span>Log run</b><small>Easy, tempo, long</small></button><button class="tile" data-a="start" data-k="surf"><b><span class="tg" style="background:var(--blue)"></span>Log surf</b><small>Any day</small></button><button class="tile" data-a="start" data-k="soccer"><b><span class="tg" style="background:var(--lime)"></span>Log soccer</b><small>Game or practice</small></button><button class="tile" data-a="start" data-k="recovery"><b><span class="tg" style="background:var(--violet)"></span>Recovery</b><small>Rest, mobility</small></button><button class="tile" data-a="tab" data-t="lib"><b><span class="tg" style="background:var(--warm)"></span>Program</b><small>Edit · swap · all workouts</small></button><button class="tile" data-a="start" data-k="activity"><b><span class="tg" style="background:var(--mu)"></span>Other</b><small>Climb, hike…</small></button></div>
- ${stale?`<section class="card banner" style="margin-top:12px"><b>Back up your log</b><p class="small muted">Last export: ${S.meta.lastExportAt?esc(new Date(S.meta.lastExportAt).toLocaleDateString()):'never'}. Your data lives only on this device — save a copy to Files or iCloud Drive.</p><button class="btn sm warm" data-a="export">Export JSON backup</button></section>`:''}
+ ${stale?`<section class="card banner" style="margin-top:12px"><b>Back up your log</b><p class="small muted">Last export: ${S.meta.lastExportAt?esc(new Date(S.meta.lastExportAt).toLocaleDateString()):'never'}. ${typeof Sync!=='undefined'&&Sync.linked()?'Your account has a synced copy; a file backup is an extra safety net.':'Your data lives only on this device — save a copy to Files or iCloud Drive.'}</p><button class="btn sm warm" data-a="export">Export JSON backup</button></section>`:''}
  <details class="card guide" style="margin-top:12px"><summary><b>Training guidelines</b></summary><ul>${GUIDE.map(([a,b])=>`<li><b>${a}:</b> ${b}</li>`).join('')}</ul></details>`}
 function todaySection(d){const live=d.items.filter(it=>it.st==='today'||it.st==='active'),main=live.find(it=>it.st==='active')||live[0],rest=d.items.filter(it=>it!==main);let h='';
  if(main)h+=heroCard(main,d);
@@ -852,8 +858,8 @@ function viewHistory(){const f=S.hist;const fl=[['all','All'],['strength','Stren
  ${backupCard()}`}
 function backupCard(){const mode={idb:'IndexedDB (this device)',local:'localStorage (this device)',memory:'Not saving — blocked'}[Store.mode];
  return `<h2>Data &amp; backup</h2><section class="card"><div class="kv"><span>Storage</span><b>${mode}</b></div>${Store.mode==='idb'?`<div class="kv"><span>Second copy (localStorage)</span><b>${S.mirrorOk===false?'Failing — export a backup':'OK'}</b></div>`:''}<div class="kv"><span>Protected from auto-clearing</span><b>${S.persisted?'Yes':S.persisted===false?'Not granted':'Unknown'}</b></div><div class="kv"><span>Profile</span><b>${esc(activeProfile().name)}</b></div><div class="kv"><span>Sessions stored</span><b>${S.logs.length}${S.otherLogs.length?` <small class="muted">(+${S.otherLogs.length} in other profiles)</small>`:''}</b></div><div class="kv"><span>Program</span><b>v${P().version} · ${(S.versions[S.pid]||[]).length} earlier versions</b></div><div class="kv"><span>Last saved</span><b>${S.lastSaved?esc(new Date(S.lastSaved).toLocaleTimeString()):'—'}</b></div><div class="kv"><span>Last export</span><b>${S.meta.lastExportAt?esc(new Date(S.meta.lastExportAt).toLocaleString()):'Never'}</b></div>
- <p class="small muted">Everything is stored in this browser on this device only — there's no cloud sync, and nothing here is guaranteed permanent. Safari can clear site data (e.g. if the app goes unused for weeks, or you clear history), so export a JSON backup regularly and keep it in Files or iCloud Drive. The backup includes your sessions, program (with version history), Training Profile, custom exercises, schedule and interval structures. If you add the app to your Home Screen it gets separate storage from Safari: export here first, then import there.</p>
- <div class="btn-row"><button class="btn primary" data-a="export">Export JSON</button><label class="btn ghost" for="importf">Import JSON</label><input id="importf" class="vh" type="file" accept=".json,application/json" data-in="import"></div>
+ <p class="small muted">${typeof syncLine==='function'?syncLine():'Stored on this device only.'} Nothing on a phone is guaranteed permanent. Safari can clear site data (e.g. if the app goes unused for weeks, or you clear history), so export a JSON backup regularly and keep it in Files or iCloud Drive. The backup includes your sessions, program (with version history), Training Profile, custom exercises, schedule and interval structures. If you add the app to your Home Screen it gets separate storage from Safari: export here first, then import there.</p>
+ <div class="btn-row"><button class="btn primary" data-a="export">Export all (JSON)</button>${(S.meta.profiles||[]).length>1?`<button class="btn ghost" data-a="profExport" data-id="${esc(S.pid)}">Export ${esc(activeProfile().name)}</button>`:''}</div><div class="btn-row" style="margin-top:8px"><label class="btn ghost" for="importf">Import JSON</label><input id="importf" class="vh" type="file" accept=".json,application/json" data-in="import"></div>
  <div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="csv">Export CSV</button>${S.persisted?'':'<button class="btn ghost sm" data-a="persist">Request protection</button>'}</div>
  ${S.preBackup?`<div class="kv" style="margin-top:10px;border-top:1px solid var(--line)"><span>Automatic copy taken before updating to v${APP_VERSION}</span><b>${S.preBackup.logs.length} sessions<br><button class="btn sm ghost" style="margin-top:4px" data-a="exportSnap">Export it</button></b></div>`:''}
  <p class="small muted" style="margin-bottom:0">App v${APP_VERSION}${S.meta.migratedFromV1At?` · ${S.meta.legacyCount||0} sessions imported from the previous version (original copy left untouched)`:''}</p></section>`}
@@ -969,6 +975,12 @@ function mergePack(F,L,pid,pk){const K=k=>`p:${pid}:${k}`,D=pk.data;let added=0,
   if(!cur)F[K('program')]=D.program;
   else if(progCore(cur)!==progCore(D.program)){F[K('versions')]=[...(F[K('versions')]||[]),{v:D.program.version||0,at:Date.now(),label:'From an imported backup',program:D.program}];prog=true}}
  return{added,prog}}
+// where a profile from a backup file should go: the same profile (same ID), a new profile, or merged into one you pick
+async function importTarget(pk){const profs=S.meta.profiles||[];
+ if(pk.profile&&profs.some(p=>p.id===pk.profile.id))return pk.profile.id;
+ if(!pk.profile&&profs.length===1)return S.pid;
+ return sheet({title:`Import ${pk.profile?'“'+esc(pk.profile.name)+'”':'this backup'} into…`,body:`${pk.logs.length} sessions. A new profile keeps it completely separate; merging adds sessions and weigh-ins that aren't there yet.`,
+  actions:[{label:pk.profile?`New profile “${pk.profile.name}”`:'A new profile',v:'new',cls:pk.profile?'primary':''},...profs.map(p=>({label:`Merge into ${p.name}`,v:p.id,cls:!pk.profile&&p.id===S.pid?'primary':''})),{label:'Skip it',v:null}]})}
 async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(e){toast('That file isn\'t valid JSON');return}
  if(d&&d.type==='program'&&typeof importProgramData==='function')return importProgramData(d);
  if(!d||!Array.isArray(d.logs)){toast('Not a Hybrid Athlete backup');return}
@@ -985,19 +997,21 @@ async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(
   packs.forEach(pk=>{const prof=pk.profile||activeProfile();profs.push(prof);const r=mergePack(F,L,prof.id,pk);added+=r.added;if(pk.data.versions.length)F[`p:${prof.id}:versions`]=pk.data.versions});
   F.profiles=profs;if(d.library&&Array.isArray(d.library.custom))F.customExercises=d.library.custom.filter(x=>x&&x.id&&x.name)}
  else{F=clone(before.F);L=before.L.slice();
-  packs.forEach(pk=>{let pid=S.pid;if(pk.profile){pid=pk.profile.id;if(!known.has(pid)){F.profiles=[...(F.profiles||[]),pk.profile];known.add(pid);newP++}}const r=mergePack(F,L,pid,pk);added+=r.added;if(r.prog)progN++});
+  for(const pk of packs){const t=await importTarget(pk);if(!t)continue;let pid=t;
+   if(t==='new'){const prof=pk.profile||{id:'p'+uid(),name:'Imported',type:'training',color:'#73b9ff',createdAt:Date.now()};pid=prof.id;if(!(F.profiles||[]).some(p=>p.id===pid)){F.profiles=[...(F.profiles||[]),prof];newP++}}
+   const r=mergePack(F,L,pid,pk);added+=r.added;if(r.prog)progN++}
   if(d.library&&Array.isArray(d.library.custom)){const have=new Set((F.customExercises||[]).map(x=>x.id));F.customExercises=[...(F.customExercises||[]),...d.library.custom.filter(x=>x&&x.id&&x.name&&!have.has(x.id))]}}
  const keep=(F.profiles||[]).some(p=>p.id===before.pid)?before.pid:null;
  applyFlat(L,F,keep);S.preBackup=before.pre;
  try{await Store.replaceAll();okSaved();
-  toast(c==='replace'?`Replaced with ${added} sessions`:`Imported ${added} new session${added===1?'':'s'}${progN?' · program added to version history':''}${newP?` · ${newP} new profile${newP===1?'':'s'} (switching profiles arrives in the next update)`:''}`)}
+  toast(c==='replace'?`Replaced with ${added} sessions`:`Imported ${added} new session${added===1?'':'s'}${progN?' · program added to version history':''}${newP?` · ${newP} new profile${newP===1?'':'s'} — switch from the top-left`:''}`)}
  catch(e){applyFlat(before.L,before.F,before.pid);S.preBackup=before.pre;try{mirror()}catch(_){}fail(e,'Import failed — your existing data was kept.')}
  render()}
 
 /* ---------- nav / render ---------- */
 const ICONS={dash:'<path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',week:'<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/>',lib:'<path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11"/>',hist:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',prog:'<path d="M4 20h16M7 16.5v-4M12 16.5V7M17 16.5v-7"/>'};
-function renderNav(){const t=[['dash','Today'],['week','Week'],['lib','Program'],['hist','History'],['prog','Progress']];
- $('#nav').innerHTML=`<div class="in">${t.map(([id,l])=>`<button class="${S.tab===id?'on':''}" data-a="tab" data-t="${id}" aria-current="${S.tab===id?'page':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${l}${id==='dash'&&S.draft&&S.view!=='session'?'<span class="dot"></span>':''}</button>`).join('')}</div>`}
+function renderNav(){const all=[['dash','Today'],['week','Week'],['lib','Program'],['hist','History'],['prog','Progress']],t=isActProfile()?all.filter(x=>!['week','lib'].includes(x[0])):all;
+ $('#nav').innerHTML=`<div class="in" style="grid-template-columns:repeat(${t.length},1fr)">${t.map(([id,l])=>`<button class="${S.tab===id?'on':''}" data-a="tab" data-t="${id}" aria-current="${S.tab===id?'page':'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${l}${id==='dash'&&S.draft&&S.view!=='session'?'<span class="dot"></span>':''}</button>`).join('')}</div>`}
 function render(){renderNav();let h;const v=S.view;
  if(v==='session'&&S.draft)h=viewSession();
  else if(v==='pick'&&S.pick)h=viewPick();
@@ -1005,8 +1019,10 @@ function render(){renderNav();let h;const v=S.view;
  else if(v==='plan')h=viewPlan();
  else if(v==='iv'&&S.iv)h=viewIv();
  else if(EDIT_VIEWS[v]&&EDIT_VIEWS[v].ok())h=EDIT_VIEWS[v].view();
- else{S.view=null;h=S.tab==='week'?viewWeek():S.tab==='lib'?viewProgram():S.tab==='hist'?viewHistory():S.tab==='prog'?viewProgress():viewDash()}
+ else{S.view=null;const act=isActProfile();if(act&&['week','lib'].includes(S.tab))S.tab='dash';
+  h=topbar()+(S.tab==='week'?viewWeek():S.tab==='lib'?viewProgram():S.tab==='hist'?viewHistory():S.tab==='prog'?(act?viewProgressActivity():viewProgress()):(act?viewDashActivity():viewDash()))}
  $('#app').innerHTML=banner()+h;renderRest()}
+const topbar=()=>`<div class="topbar">${typeof profChip==='function'?profChip():''}<span class="pill" title="App version">v${APP_VERSION}</span></div>`;
 function go(view){S.view=view||null;scrollTo(0,0);render()}
 
 /* ---------- schedule actions ---------- */
@@ -1189,18 +1205,19 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 function applyFlat(logs,flat,prefer){
  const meta={...flat};let changed=false;
  let profiles=Array.isArray(meta.profiles)?meta.profiles.filter(p=>p&&p.id):[];
- if(!profiles.length){profiles=[{id:'p'+uid(),name:(logs||[]).length?'Luciano':'Me',type:'training',color:'#7ee0c3',createdAt:Date.now()}];changed=true}
+ // the first profile: existing data becomes 'Luciano' (legacy: gets your program and rules); a fresh device gets a blank profile to set up
+ if(!profiles.length){const legacy=(logs||[]).length>0;profiles=[{id:'p'+uid(),name:legacy?'Luciano':'Me',type:'training',color:'#7ee0c3',createdAt:Date.now(),...(legacy?{legacy:true}:{needsSetup:true})}];changed=true}
  const owner=profiles[0].id;
  PKEYS.forEach(k=>{if(k in meta){const pk=`p:${owner}:${k}`;if(!(pk in meta)&&meta[k]!=null)meta[pk]=meta[k];delete meta[k];changed=true}});
  let active=prefer||lsGet(ACTIVE_KEY)||meta.activeProfile;if(!profiles.some(p=>p.id===active))active=owner;
  S.pid=active;S.meta={};S.otherMeta={};S.versions={};S.draft=null;
  Object.entries(meta).forEach(([k,v])=>{const m=k.match(/^p:([^:]+):(.+)$/);
-  if(!m){if(!['savedAt','preUpdateBackup','draft'].includes(k))S.meta[k]=v;return}
+  if(!m){if(!['savedAt','preUpdateBackup','draft','syncState'].includes(k))S.meta[k]=v;return}
   const pid=m[1],key=m[2];if(key==='versions'){S.versions[pid]=Array.isArray(v)?v:[];return}
   if(pid===active){if(key==='draft')S.draft=v;else S.meta[key]=v}else S.otherMeta[k]=v});
  S.meta.profiles=profiles;S.meta.activeProfile=active;lsSet(ACTIVE_KEY,active);
  const ids=new Set(profiles.map(p=>p.id));
- const all=(logs||[]).map(l=>{const u=upgradeLog(l,owner);if(!u)return null;if(u!==l)changed=true;if(!ids.has(u.profileId)){changed=true;return{...u,profileId:owner}}return u}).filter(Boolean);
+ const all=(logs||[]).map(l=>{const u=upgradeLog(l,owner);if(!u)return null;if(u!==l)changed=true;return u}).filter(Boolean); // logs of a profile that isn't on this device stay with that profile, never mixed into another
  S.logs=all.filter(l=>l.profileId===active);S.otherLogs=all.filter(l=>l.profileId!==active);
  S.meta.weight=Array.isArray(S.meta.weight)?S.meta.weight:[];
  if(S.meta.overrides&&(typeof S.meta.overrides!=='object'||Array.isArray(S.meta.overrides)))S.meta.overrides={};
@@ -1210,10 +1227,11 @@ function applyFlat(logs,flat,prefer){
  const prog=normalizeProgram(S.meta.program);
  if(!prog){ // first run on v3 (or a profile without a program): your old schedule keeps showing for past weeks
   const plan=S.meta.plan,oldWeek=validWeek(plan)?plan:DEFAULT_WEEK_V2;
-  S.meta.overrides=freezePast({week:oldWeek,emoms:{},rotation:{}});S.meta.program=seedProgram(plan);changed=true}
+  const mine=activeProfile().legacy||plan!=null;S.meta.overrides=freezePast({week:oldWeek,emoms:{},rotation:{}});S.meta.program=mine?seedProgram(plan):blankProgram();changed=true}
  else if(JSON.stringify(prog)!==JSON.stringify(S.meta.program)){S.meta.program=prog;changed=true}
  if('plan' in S.meta){delete S.meta.plan;changed=true}
- if(!S.meta.training||typeof S.meta.training!=='object'){S.meta.training=seedTraining(activeProfile().name);changed=true}
+ // your rules are only ever seeded into your own (legacy) profile, never into anyone else's
+ if(!S.meta.training||typeof S.meta.training!=='object'){S.meta.training=activeProfile().legacy?seedTraining(activeProfile().name):blankTraining(activeProfile().name);changed=true}
  if(!Array.isArray(S.versions[active]))S.versions[active]=[];
  if(S.meta.schemaVersion!==SCHEMA){S.meta.schemaVersion=SCHEMA;changed=true}
  return changed}
@@ -1222,7 +1240,7 @@ async function boot(){
  let data=null,src='';
  if(Store.mode==='idb'){try{data=await Store.loadAll()}catch(e){console.warn(e);Store.mode=lsAvailable()?'local':'memory';data=null}}
  const m=readMirror(),idbAt=data?num(data.meta.savedAt)||0:0;if(data)delete data.meta.savedAt;
- const rawKeys=d=>Object.fromEntries(Object.entries(d.meta).filter(([k])=>k==='preUpdateBackup'||/^p:[^:]+:versions$/.test(k))); // IndexedDB-only keys
+ const rawKeys=d=>Object.fromEntries(Object.entries(d.meta).filter(([k])=>k==='preUpdateBackup'||k==='syncState'||/^p:[^:]+:versions$/.test(k))); // IndexedDB-only keys
  if(data&&data.meta.schemaVersion){
   if(m&&idbAt&&(m.savedAt||0)>idbAt){data={logs:m.logs,meta:{...m.meta,...rawKeys(data)}};src='recovered'} // IndexedDB missed the latest write
   else if(m&&!idbAt){data=mergeData(data,m);src='merged'} // no write stamps yet: merge so nothing is lost
@@ -1232,6 +1250,7 @@ async function boot(){
  else if(m){data={logs:m.logs,meta:m.meta};src='mirror'}
  else{data=migrateLegacy();src='legacy'}
  const pre=data.meta.preUpdateBackup;delete data.meta.preUpdateBackup;S.preBackup=pre&&Array.isArray(pre.logs)?pre:null;
+ S.sync=data.meta.syncState&&typeof data.meta.syncState==='object'?data.meta.syncState:null;delete data.meta.syncState;
  const fromV=data.meta.appVersion||null;
  // safety copy of everything, taken BEFORE this version changes anything (kept in IndexedDB, exportable from History)
  if(fromV!==APP_VERSION&&(data.logs||[]).length&&Store.mode==='idb'){S.preBackup={fromVersion:fromV||'2.0.0',at:Date.now(),logs:clone(data.logs),meta:clone(data.meta)};try{await Store.putRaw('preUpdateBackup',S.preBackup)}catch(e){console.warn(e)}}

@@ -65,7 +65,7 @@ function violations(x,ctx){const out=[];if(!x)return out;
  if(ctx.equip&&!eqOK(x,ctx.equip))out.push({rule:{t:'equip'},label:'Equipment you don\'t have',hard:true,why:`Needs ${eqText(x)}`});
  return out}
 // context for a strength day in a program (which weekday it's on, what's the next day, weekly lower-back load)
-function dayCtx(prog,dayId,dayEx){const tp=(typeof S!=='undefined'&&S.meta.training)||{};const before=new Set(),wds=[];
+function dayCtx(prog,dayId,dayEx,tpIn){const tp=tpIn||(typeof S!=='undefined'&&S.meta.training)||{};const before=new Set(),wds=[];
  (prog.week||[]).forEach((items,wd)=>{if((items||[]).some(it=>it.kind==='strength'&&it.ref===dayId)){wds.push(wd);(prog.week[(wd+1)%7]||[]).forEach(n=>{if(n.kind==='soccer')before.add('soccer');if(n.kind==='surf')before.add('surf')})}});
  const weekLB=[];(prog.dayOrder||[]).forEach(id=>{if(id===dayId)return;const d=prog.days[id];(d&&d.ex||[]).forEach(s=>{const x=EX(s.exId);if(x&&x.lb===2)weekLB.push(x.name)})});
  const rules=Array.isArray(tp.rules)?tp.rules:[];

@@ -298,6 +298,18 @@ pre.code{white-space:pre-wrap;word-break:break-word;font-size:12px;background:va
 input[type=search]{-webkit-appearance:none}
 .chips .chip{max-width:100%}
 .lib-row .dr-t small{display:block}
+/* profiles · sync */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.pchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:70%;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--tx);font-family:inherit;font-size:14px;cursor:pointer;position:relative}
+.pchip b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.pdot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--ink);font-weight:800;font-size:14px;flex:none}
+.pdot.big{width:40px;height:40px;font-size:17px}
+.sdot{position:absolute;top:2px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--warm)}.sdot.err{background:var(--bad)}
+.cdot{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}.cdot.on{border-color:var(--tx)}
+.streak{display:flex;align-items:baseline;gap:8px;margin:4px 0}.streak b{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}.streak span{color:var(--mu);font-weight:650}
+.opt.dis{opacity:.5;cursor:default}
+.kv b.bad{color:var(--bad)}
+.slot-t input{padding:8px 10px;min-height:42px;font-weight:650}
 @media (min-width:420px){.tiles{grid-template-columns:1fr 1fr 1fr}}
 </style>
 </head>
@@ -308,9 +320,12 @@ input[type=search]{-webkit-appearance:none}
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="sheet"></div>
 <noscript><p style="padding:20px">Hybrid Athlete needs JavaScript enabled.</p></noscript>
-<script src="js/library.js?v=3.0.0"></script>
-<script src="js/engine.js?v=3.0.0"></script>
-<script src="js/app.js?v=3.0.0"></script>
-<script src="js/editor.js?v=3.0.0"></script>
+<script src="js/library.js?v=3.1.0"></script>
+<script src="js/engine.js?v=3.1.0"></script>
+<script src="js/app.js?v=3.1.0"></script>
+<script src="js/editor.js?v=3.1.0"></script>
+<script src="js/templates.js?v=3.1.0"></script>
+<script src="js/profiles.js?v=3.1.0"></script>
+<script src="js/sync.js?v=3.1.0"></script>
 </body>
 </html>
