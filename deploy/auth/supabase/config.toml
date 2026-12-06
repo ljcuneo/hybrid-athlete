@@ -1,0 +1,39 @@
+# Live-project auth settings for Hybrid Athlete — pushed with:
+#   npx supabase@3.5.0 --workdir deploy/auth config diff
+#   npx supabase@3.5.0 --workdir deploy/auth config push
+# Kept apart from supabase/config.toml on purpose:
+#  - that file runs the LOCAL stack (local sign-in emails go to Mailpit, not Resend);
+#  - `config push` writes every property a file declares, so this file declares ONLY these settings
+#    and nothing else on the live project changes;
+#  - the GitHub integration only reads ./supabase, so it never touches these.
+# The Resend API key is never written to a file: it's read from the RESEND_API_KEY environment variable.
+project_id = "uueolaqoxgysrpqqbwkg"
+
+[auth]
+site_url = "https://ljcuneo.github.io/hybrid-athlete/"
+additional_redirect_urls = ["https://ljcuneo.github.io/hybrid-athlete/"]
+
+[auth.rate_limit]
+# sign-in emails per hour, project-wide
+email_sent = 30
+
+[auth.email]
+otp_length = 6
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "onboarding@resend.dev"
+sender_name = "Hybrid Athlete"
+
+# Both sign-in emails carry the 6-digit code (the Home Screen app needs it) plus a link.
+[auth.email.template.magic_link]
+subject = "Your Hybrid Athlete sign-in code"
+content_path = "./supabase/templates/sign_in.html"
+
+[auth.email.template.confirmation]
+subject = "Your Hybrid Athlete sign-in code"
+content_path = "./supabase/templates/sign_in.html"

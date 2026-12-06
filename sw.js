@@ -1,7 +1,7 @@
 // Hybrid Athlete service worker: network-first so updates show up immediately,
 // with a cached copy for the gym when there's no signal. It never touches your data.
 // Bump VERSION with every release (it must match APP_VERSION and the ?v= on the script tags in index.html).
-const VERSION = '3.1.0';
+const VERSION = '3.1.1';
 const CACHE = 'hybrid-athlete-v' + VERSION;
 const SCRIPTS = ['library', 'engine', 'app', 'editor', 'templates', 'profiles', 'sync'].map(n => `./js/${n}.js?v=${VERSION}`);
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png', ...SCRIPTS];

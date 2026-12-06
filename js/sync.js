@@ -55,7 +55,7 @@ function applyRow(F,L,t,r){const del=!!r.deleted_at,d=r.data,pid=r.profile_id,K=
   case'logs':{const i=L.findIndex(l=>String(l.id)===r.id);if(del){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]=d;else L.push(d);break}}}
 
 function addVersion(F,pid,prog,label){if(!prog)return;const k=`p:${pid}:versions`;F[k]=[...(F[k]||[]),{v:prog.version,at:Date.now()+Math.floor(Math.random()*1000),label,program:prog}]}
-const Sync={sb:null,user:null,state:'off',msg:'',running:false,again:false,timer:null,scanT:null,draftSave:false,step:'email',email:'',
+const Sync={sb:null,user:null,state:'off',msg:'',running:false,again:false,timer:null,scanT:null,draftSave:false,step:'email',email:'',mode:'code',vtype:'email',pw:'',newpw:'',pwOpen:false,
  configured(){const c=sbConf();return/^https:\/\/[a-z0-9]{10,40}\.supabase\.co$/.test(c.url)||/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(c.url)},
  linked(){return!!(S.sync&&this.user&&S.sync.uid===this.user.id)},
  pending(){return S.sync?Object.keys(S.sync.pending||{}).length:0},
@@ -149,7 +149,12 @@ const Sync={sb:null,user:null,state:'off',msg:'',running:false,again:false,timer
     const{error}=await this.sb.from(t).upsert(payload,{onConflict:'user_id,id'});if(error)throw error;
     done.forEach(([k,rec,p])=>{st.last[k]=rec;if(st.pending[k]===p)delete st.pending[k]})}}},
  async send(email){const{error}=await this.sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});if(error)throw error},
- async verify(email,token){const{error}=await this.sb.auth.verifyOtp({email,token,type:'email'});if(error)throw error},
+ async verify(email,token){let{error}=await this.sb.auth.verifyOtp({email,token,type:'email'});
+  if(error&&this.vtype==='signup')({error}=await this.sb.auth.verifyOtp({email,token,type:'signup'}));if(error)throw error},
+ // email + password: a backup for when a code is slow to arrive
+ async pwIn(email,password){const{error}=await this.sb.auth.signInWithPassword({email,password});if(error)throw error},
+ async pwUp(email,password){const{data,error}=await this.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;return!!data.session},
+ async pwSet(password){const{error}=await this.sb.auth.updateUser({password});if(error)throw error},
  async signOut(){try{await this.sb.auth.signOut({scope:'local'})}catch(e){}this.user=null;this.state='off';this.step='email';refreshUi()},
  async unlink(){S.sync=null;S.meta.accountId=null;S.meta.accountEmail=null;try{await Store.putMany([['accountId',null],['accountEmail',null]]);await Store.putRaw('syncState',null)}catch(e){}await this.signOut()}};
 // every successful local save → re-check what needs syncing (in-progress session autosaves don't sync)
@@ -164,17 +169,23 @@ function viewAcct(){const c=Sync.configured();let body='';
  if(!c)body='<section class="card"><p class="muted small" style="margin:0">Cloud sync isn\'t set up in this version of the app. Everything is stored on this device.</p></section>';
  else if(!Sync.sb)body=`<section class="card"><p class="muted small" style="margin-top:0">${esc(Sync.msg||'Loading sign-in…')}</p><button class="btn ghost full" data-a="acctRetry">Try again</button></section>`;
  else if(!Sync.user)body=Sync.step==='code'
-  ?`<section class="card"><h3>Check your email</h3><p class="muted small">We sent a 6-digit code to <b style="color:var(--tx)">${esc(Sync.email)}</b>. Type it here — this works in Safari and in the Home Screen app. (In Safari on this phone you can also just tap the link in the email.)</p>
+  ?`<section class="card"><h3>${Sync.vtype==='signup'?'Confirm your email':'Check your email'}</h3><p class="muted small">We sent a 6-digit code to <b style="color:var(--tx)">${esc(Sync.email)}</b>. Type it here — this works in Safari and in the Home Screen app. (In Safari on this phone you can also just tap the link in the email.)</p>
     <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" data-in="acct" data-f="code" placeholder="123456" aria-label="Sign-in code" style="font-size:24px;letter-spacing:6px;text-align:center">
     <button class="btn primary full big" data-a="acctVerify">Sign in</button><button class="btn ghost full" data-a="acctSend">Send a new code</button><button class="btn ghost full" data-a="acctEmail">Use a different email</button></section>`
   :`<section class="card"><h3>Sign in</h3><p class="muted small">Optional. Signing in keeps a copy of your data in your account and syncs it across your devices. Without it, everything stays on this device exactly like before.</p>
+    <div class="seg" role="group" style="margin-bottom:4px"><button class="${Sync.mode==='code'?'on':''}" data-a="acctMode" data-v="code">Email code</button><button class="${Sync.mode==='password'?'on':''}" data-a="acctMode" data-v="password">Password</button></div>
     <label class="lbl" for="acctemail">Email</label><input id="acctemail" type="email" inputmode="email" autocomplete="email" data-in="acct" data-f="email" value="${esc(Sync.email)}" placeholder="you@example.com">
-    <button class="btn primary full big" data-a="acctSend">Email me a sign-in code</button><p class="muted small" style="margin-bottom:0">No password. Each person uses their own email; one account can hold several profiles (e.g. you and your dog).</p></section>`;
+    ${Sync.mode==='password'
+     ?`<label class="lbl" for="acctpw">Password</label><input id="acctpw" type="password" autocomplete="current-password" data-in="acct" data-f="pw" placeholder="At least 8 characters">
+       <button class="btn primary full big" data-a="acctPwIn">Sign in</button><button class="btn ghost full" data-a="acctPwUp">Create an account with this password</button>
+       <p class="muted small" style="margin-bottom:0">A backup to email codes. New accounts get one code by email to confirm the address. Forgot it? Sign in with an email code, then set a new password.</p>`
+     :`<button class="btn primary full big" data-a="acctSend">Email me a sign-in code</button><p class="muted small" style="margin-bottom:0">No password needed. Each person uses their own email; one account can hold several profiles (e.g. you and your dog).</p>`}</section>`;
  else{const st=S.sync,linked=Sync.linked(),state={ok:'Up to date',syncing:'Syncing…',offline:'Offline',error:'Problem',idle:'Waiting',loading:'Loading'}[Sync.state]||'—';
   body=`<section class="card"><div class="kv"><span>Signed in as</span><b>${esc(Sync.user.email)}</b></div>
    ${linked?`<div class="kv"><span>Status</span><b class="${Sync.state==='error'?'bad':''}">${state}</b></div><div class="kv"><span>Last synced</span><b>${st.lastSyncAt?esc(fmtAgo(st.lastSyncAt)):'Not yet'}</b></div><div class="kv"><span>Changes waiting to upload</span><b>${Sync.pending()}</b></div>
    ${Sync.msg||st.lastError?`<div class="warn ${Sync.state==='error'?'bad':''}">${esc(Sync.msg||st.lastError)}</div>`:''}<button class="btn primary full" data-a="acctSync" ${Sync.running?'disabled':''}>${Sync.running?'Syncing…':'Sync now'}</button>`:'<p class="muted small">Not syncing yet.</p><button class="btn primary full" data-a="acctLink">Set up sync on this device</button>'}
    <p class="muted small">This device keeps a full copy of your data and works offline; your account (stored with Supabase) keeps a synced copy. It's still worth exporting a backup now and then.</p>
+   ${Sync.pwOpen?`<label class="lbl" for="newpw">New password</label><input id="newpw" type="password" autocomplete="new-password" data-in="acct" data-f="newpw" placeholder="At least 8 characters"><button class="btn primary full" data-a="acctPwSet">Save password</button>`:'<button class="btn ghost full" data-a="acctPwOpen">Set or change password</button>'}
    <button class="btn ghost full" data-a="acctOut">Sign out</button>${linked?'<button class="btn danger full" data-a="acctUnlink">Disconnect this device</button>':''}</section>`}
  return `${sessionHeader('Account & sync',Sync.user?Sync.user.email:'Optional')}${body}
  <section class="card"><div class="kv"><span>Profiles</span><b>${(S.meta.profiles||[]).length} on this device <button class="btn sm ghost" style="min-height:32px;margin-left:6px" data-a="acctProfiles">Manage</button></b></div><div class="kv"><span>App</span><b>v${APP_VERSION}</b></div></section>`}
@@ -183,11 +194,20 @@ Object.assign(ACT,{
  acctOpen:()=>{S.vstack=S.vstack||[];edGo('acct');Sync.init()},
  acctProfiles:()=>edGo('profiles'),
  acctRetry:()=>{Sync.sb=null;Sync.init().then(()=>render())},
- acctEmail:()=>{Sync.step='email';render()},
+ acctEmail:()=>{Sync.step='email';Sync.vtype='email';render()},
+ acctMode:D=>{Sync.mode=D.v;render()},
+ acctPwIn:async()=>{const e=String(Sync.email||'').trim();if(!e||!Sync.pw){toast('Enter your email and password');return}
+  try{await Sync.pwIn(e,Sync.pw);Sync.pw='';toast('Signed in')}catch(err){toast(/invalid login/i.test(err.message)?'Wrong email or password':/not confirmed/i.test(err.message)?'Confirm your email first — sign in with an email code':'Couldn\'t sign in: '+err.message)}},
+ acctPwUp:async()=>{const e=String(Sync.email||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('Enter your email address');return}if(String(Sync.pw).length<8){toast('Use at least 8 characters');return}
+  try{const signedIn=await Sync.pwUp(e,Sync.pw);Sync.pw='';if(signedIn){toast('Account created')}else{Sync.vtype='signup';Sync.step='code';render();toast('Check your email for a code to confirm')}}
+  catch(err){toast(/already registered|exists/i.test(err.message)?'That email already has an account — sign in instead':'Couldn\'t create the account: '+err.message)}},
+ acctPwOpen:()=>{Sync.pwOpen=true;render()},
+ acctPwSet:async()=>{if(String(Sync.newpw).length<8){toast('Use at least 8 characters');return}
+  try{await Sync.pwSet(Sync.newpw);Sync.newpw='';Sync.pwOpen=false;render();toast('Password saved')}catch(err){toast('Couldn\'t save the password: '+err.message)}},
  acctSend:async()=>{const e=String(Sync.email||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('Enter your email address');$('#acctemail')?.focus();return}
   try{await Sync.send(e);Sync.step='code';render();toast('Code sent — check your email')}catch(err){toast(/rate|seconds|429/i.test(err.message)?'Please wait a minute before asking for another code':'Couldn\'t send the code: '+err.message)}},
  acctVerify:async()=>{const code=String(Sync.code||'').replace(/\D/g,'');if(code.length<6){toast('Enter the 6-digit code');return}
-  try{await Sync.verify(Sync.email.trim(),code);Sync.code='';toast('Signed in')}catch(err){toast(/expired|invalid/i.test(err.message)?'That code is wrong or expired — try again or send a new one':'Couldn\'t sign in: '+err.message)}},
+  try{await Sync.verify(Sync.email.trim(),code);Sync.code='';Sync.vtype='email';toast('Signed in')}catch(err){toast(/expired|invalid/i.test(err.message)?'That code is wrong or expired — try again or send a new one':'Couldn\'t sign in: '+err.message)}},
  acctSync:()=>Sync.sync(),
  acctLink:()=>Sync.afterSignIn(),
  acctOut:async()=>{if(!await ask('Sign out?','Your data stays on this device and keeps working offline. Sign in again any time to resume syncing.','Sign out'))return;await Sync.signOut();render()},
