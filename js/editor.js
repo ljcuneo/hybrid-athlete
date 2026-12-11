@@ -21,7 +21,7 @@ const EDIT_VIEWS={
  progImp:{ok:()=>!!S.imp,view:()=>viewProgImp()}};
 const FOCUS={grip:'Grip',core:'Core',lowerback:'Strong lower back',mobility:'Mobility'};
 const TP_SPORTS={surf:'Surfing',soccer:'Soccer',climb:'Climbing',run:'Running'};
-const REST_OPTS=[['','Default'],[30,'30 s'],[45,'45 s'],[60,'60 s'],[75,'75 s'],[90,'90 s'],[120,'2 min'],[150,'2:30'],[180,'3 min'],[240,'4 min']];
+const REST_OPTS=[['','Default'],[30,'30 s'],[45,'45 s'],[60,'60 s'],[75,'75 s'],[90,'90 s'],[120,'2 min'],[150,'2:30'],[180,'3 min'],[240,'4 min'],[300,'5 min']];
 const FAM_IC={push:'Pu',pull:'Pl',hip:'H',knee:'K',hipaux:'Hp',calf:'Ca',carry:'G',core:'C',shoulder:'Sh',arms:'Ar',power:'P',cardio:'♥'};
 const UP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const DOWN='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -50,7 +50,7 @@ function viewProgram(){const p=P(),iss=programIssues(p);const rot=(p.rotation||{
  return `<div class="row-b"><h1 style="margin-bottom:4px">Program</h1><span class="pill">v${p.version}</span></div>
  <p class="muted small" style="margin-top:0">${esc(activeProfile().name)} · saved ${esc(fmtAgo(p.updatedAt))}${p.label?` — ${esc(p.label)}`:''}. Every change is saved as a version you can restore. Logged sessions never change.</p>
  ${typeof aiHubCard==='function'?aiHubCard():''}<div class="mhead">Strength days</div>${p.dayOrder.filter(DAY).map(dayRow).join('')||'<p class="muted small">No strength days yet.</p>'}
- <button class="btn ghost sm full" data-a="dayNew" style="margin:0 0 8px">+ New strength day</button>
+ <div class="btn-row" style="margin:0 0 8px"><button class="btn ghost sm" data-a="dayNew">+ New day</button><button class="btn ghost sm" data-a="dupOpen">Duplicate…</button><button class="btn ghost sm" data-a="pasteOpen">Paste</button></div>
  <div class="mhead">EMOMs</div>
  <section class="card"><div class="row-b"><div style="min-width:0"><b>Weekly EMOM rotation</b><div class="muted small">${rot.length?esc(rot.filter(EMOM).map(id=>EMOM(id).short||id).join(' → ')):'Empty — Wednesday falls back to your pick'}</div>${tw?`<div class="small" style="margin-top:4px">This week: <b>${esc(EMOM(tw).short||tw)}</b>${nw&&nw!==tw?` <span class="muted">· next: ${esc(EMOM(nw).short||nw)}</span>`:''}</div>`:''}</div><button class="btn sm ghost" data-a="rotEd">Edit</button></div></section>
  ${p.emomOrder.filter(EMOM).map(emRow).join('')}
@@ -64,6 +64,7 @@ function viewProgram(){const p=P(),iss=programIssues(p);const rot=(p.rotation||{
  ${setRow('listOpen','🧘','Mobility routine',`${MOB().length} drills`,'data-k="mobility"')}
  ${setRow('listOpen','⚽','Soccer warm-up',`${WARM().length} drills`,'data-k="warmup"')}
  ${setRow('versOpen','↺','Version history',`${(S.versions[S.pid]||[]).length} earlier version${(S.versions[S.pid]||[]).length===1?'':'s'} · undo any change`)}
+ ${setRow('pasteOpen','📋','Paste a workout','From Claude, notes or a file — read on your phone')}
  ${setRow('progIOOpen','⇅','Import / export program','JSON in the app\'s own format')}`}
 
 /* ---------- day editor ---------- */
@@ -207,7 +208,7 @@ function viewEmEd(){const e=S.ed,x=e.obj,inSess=S.draft&&S.draft.kind==='emom'&&
   <div class="slot-tools"><button class="ib" data-a="stUp" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">${UP}</button><button class="ib" data-a="stDown" data-i="${i}" ${i===x.st.length-1?'disabled':''} aria-label="Move down">${DOWN}</button><button class="ib" data-a="stLib" data-i="${i}">Library</button><button class="ib bad" data-a="stRm" data-i="${i}" ${x.st.length<=1?'disabled':''}>Remove</button></div></section>`).join('')}
  <button class="btn ghost full" data-a="stAdd" style="margin-top:0">+ Add station</button>
  ${saveBar()}
- ${e.isNew?'':`<div class="btn-row" style="margin-top:4px"><button class="btn ghost sm" data-a="emEdStart">Start now</button><button class="btn ghost sm" data-a="emEdSched">Add to a day…</button>${x.original&&SEED_EMOMS[x.id]?'<button class="btn ghost sm" data-a="emOrig">Restore original</button>':''}</div><button class="btn danger full" data-a="emDel">Delete this EMOM</button>`}`}
+ ${e.isNew?'':`<div class="btn-row" style="margin-top:4px"><button class="btn ghost sm" data-a="emEdStart">Start now</button><button class="btn ghost sm" data-a="emEdSched">Add to a day…</button><button class="btn ghost sm" data-a="emDup">Duplicate</button>${x.original&&SEED_EMOMS[x.id]?'<button class="btn ghost sm" data-a="emOrig">Restore original</button>':''}</div><button class="btn danger full" data-a="emDel">Delete this EMOM</button>`}`}
 async function saveEmom(){const e=S.ed,x=e.obj;x.name=String(x.name||'').trim();if(!x.name){toast('Give the EMOM a name');return false}
  x.short=String(x.short||'').trim()||x.name;x.finisher=String(x.finisher||'').trim()||null;x.st=x.st.map(s=>{const o={...s,name:String(s.name||'').trim()||'Station',target:String(s.target||'')};if(!o.load){delete o.load;delete o.unit}return o});
  const next=clone(P());next.emoms[x.id]=clone(x);if(!next.emomOrder.includes(x.id))next.emomOrder.push(x.id);
@@ -292,6 +293,7 @@ const PROG_EXAMPLE=`{
   }
 }`;
 function viewProgIO(){return `${sessionHeader('Import / export program','JSON in the app\'s own format')}
+ ${setRow('pasteOpen','📋','Paste a workout','From Claude, notes or any text or file — no AI needed')}
  <section class="card"><h3>Export</h3><p class="muted small">Your days, EMOMs, rotation, weekly schedule and lists, plus any custom exercises they use. Workout history isn't included — that's in the full backup under History.</p><button class="btn primary full" data-a="progExport">Export program JSON</button></section>
  ${typeof aiImportCard==='function'?aiImportCard():''}
  <section class="card"><h3>Import</h3><p class="muted small">You'll see a preview with every change, any exercise that couldn't be matched to the library, and anything that breaks your rules — nothing changes until you confirm. Your current program stays in version history.</p>
@@ -305,6 +307,10 @@ function parseProgramInput(d){const src=d&&d.program&&typeof d.program==='object
   const nm=String(s.name||s.exercise||(fileEx.get(key)||{}).name||key).trim();if(!nm)return null;x=findEx(nm);if(x){if(norm(nm)!==norm(x.name))notes.push({type:'mapped',text:`“${nm}” → ${x.name}`});return x.id}
   const fx=fileEx.get(key);if(fx){created.set(fx.id,{...EXDEF,...fx});notes.push({type:'new',text:`${fx.name} — added from the file's exercise list`});return fx.id}
   const ck=norm(nm);for(const[id,c]of created)if(norm(c.name)===ck)return id;
+  const m=matchEx(nm);if(m&&m.x){notes.push({type:'mapped',text:`“${nm}” → ${m.x.name}`});return m.x.id}
+  if(m&&m.base){const b=m.base,id='x_'+(ck.slice(0,24)||'ex')+'_'+uid().slice(-4);
+   created.set(id,{...EXDEF,id,name:nm.slice(0,60),pm:[...(b.pm||[])],sm:[...(b.sm||[])],pat:[...(b.pat||[])],kind:b.kind,role:b.role,fat:b.fat,lb:b.lb,sport:[...(b.sport||[])],tags:(b.tags||[]).filter(t=>t!=='machine'),eq:m.eq&&m.eq.length?m.eq:[...(b.eq||[])],cue:''});
+   notes.push({type:'new',text:`${nm} — added as your own exercise, based on ${b.name} (so swaps and muscle groups work)`});return id}
   const id='x_'+(ck.slice(0,24)||'ex')+'_'+uid().slice(-4);created.set(id,{...EXDEF,id,name:nm,pat:[],pm:[],unmapped:true});notes.push({type:'unsure',text:`“${nm}” isn't in the library — it'll be added as your own exercise. Edit its details later so swaps can use it.`});return id};
  const arr=v=>Array.isArray(v)?v:v&&typeof v==='object'?Object.entries(v).map(([id,o])=>({id,...o})):[];
  const days={},dayOrder=[],emoms={},emomOrder=[];
@@ -325,14 +331,19 @@ function buildImport(){const I=S.imp,cur=clone(P()),src=I.parsed.prog;let next;
  return normalizeProgram(next)}
 function importProgramData(d){const parsed=parseProgramInput(d);if(!parsed){toast('No days or EMOMs found in that file');return}
  S.imp={parsed,mode:'add'};S.vstack=S.vstack||[];if(S.view!=='progIO'){S.tab='lib'}edGo('progImp')}
+function impContents(pa){const src=pa.prog,nm=id=>(EX(id)||pa.created.find(c=>c.id===id)||{name:id}).name;
+ return src.dayOrder.map(id=>{const d=src.days[id];return `<section class="card"><b>${esc(d.name)}</b>${d.dur?` <span class="muted small">· ${esc(d.dur)}</span>`:''}<ol class="small" style="margin:8px 0 0;padding-left:20px">${d.ex.map(s=>`<li>${esc(nm(s.exId))} — ${s.sets} × ${esc(s.reps)}${s.rest?` · rest ${s.rest<120?s.rest+' s':s.rest/60+' min'}`:''}${s.notes?` <span class="muted">· ${esc(s.notes)}</span>`:''}</li>`).join('')}</ol>${d.warmup&&d.warmup!==DEFAULT_WARMUP_TXT?`<p class="muted small" style="margin:6px 0 0">Warm-up: ${esc(d.warmup)}</p>`:''}</section>`}).join('')
+ +src.emomOrder.map(id=>{const e=src.emoms[id];return `<section class="card"><b>${esc(e.name)}</b> <span class="muted small">· ${e.rounds} rounds</span><ol class="small" style="margin:8px 0 0;padding-left:20px">${e.st.map(s=>`<li>${esc(s.name)}${s.target?` — ${esc(s.target)}`:''}</li>`).join('')}</ol></section>`}).join('')}
 function viewProgImp(){const I=S.imp,next=buildImport(),ch=next?diffPrograms(P(),next):[],src=I.parsed.prog;
  const iss=next?programIssues(next):{},conf=Object.entries(iss).filter(([id])=>src.days[id]||I.mode==='add').flatMap(([id,l])=>l.map(o=>`${next.days[id].name} · ${exName(next.days[id].ex[o.i].exId)}: ${o.v.map(v=>v.label).join(', ')}`));
  return `${sessionHeader('Import preview','Nothing changes until you confirm')}
  <section class="card"><p class="small" style="margin-top:0">Found <b>${src.dayOrder.length}</b> strength day${src.dayOrder.length===1?'':'s'} and <b>${src.emomOrder.length}</b> EMOM${src.emomOrder.length===1?'':'s'}.</p>
  ${seg('impMode',[['add','Add to my program'],['replace','Replace days & EMOMs']],I.mode)}
  <p class="muted small" style="margin-bottom:0">${I.mode==='add'?'Your days, EMOMs and schedule stay; the imported ones are added alongside.':'Your current days and EMOMs are replaced (the current program stays in version history).'+(I.parsed.hasWeek?' The file\'s weekly schedule is used too.':' Your weekly schedule is kept.')}</p></section>
+ ${I.from==='paste'?impContents(I.parsed):''}
  ${I.parsed.notes.length?`<div class="mhead">Exercise matching</div><ul class="diff">${I.parsed.notes.map(n=>`<li><span class="dt ${n.type==='unsure'?'remove':n.type==='new'?'add':'edit'}">${n.type==='unsure'?'unsure':n.type}</span>${esc(n.text)}</li>`).join('')}</ul>`:''}
  ${conf.length?`<div class="mhead">Against your rules</div>${conf.map(c=>`<div class="warn">⚠ ${esc(c)}</div>`).join('')}`:''}
+
  <div class="mhead">Changes (${ch.length})</div>${ch.length?`<ul class="diff">${ch.slice(0,60).map(c=>`<li><span class="dt ${c.type}">${c.type}</span>${esc(c.text)}</li>`).join('')}</ul>`:'<p class="muted small">No changes.</p>'}
  <button class="btn primary full big" data-a="impApply" ${ch.length?'':'disabled'}>Apply import</button><button class="btn ghost full" data-a="back">Cancel</button>`}
 
@@ -438,7 +449,7 @@ Object.assign(ACT,{
  impMode:D=>{S.imp.mode=D.v;render()},
  impApply:async()=>{const I=S.imp,next=buildImport();if(!next)return;
   if(I.parsed.created.length){const have=new Set((S.meta.customExercises||[]).map(c=>c.id));if(!await saveCustom([...(S.meta.customExercises||[]),...I.parsed.created.filter(c=>!have.has(c.id)).map(c=>({...c,createdAt:Date.now()}))],'Couldn\'t add the new exercises — nothing was imported.'))return}
-  if(await saveProgram(next,`Imported a program (${I.mode==='add'?'added':'replaced'} ${I.parsed.prog.dayOrder.length} days, ${I.parsed.prog.emomOrder.length} EMOMs)`,{freeze:I.mode==='replace'})){S.imp=null;S.vstack=[];toast(`Imported · program v${P().version}`);S.tab='lib';go(null)}}});
+  if(await saveProgram(next,`Imported a program (${I.mode==='add'?'added':'replaced'} ${I.parsed.prog.dayOrder.length} day${I.parsed.prog.dayOrder.length===1?'':'s'}, ${I.parsed.prog.emomOrder.length} EMOM${I.parsed.prog.emomOrder.length===1?'':'s'})`,{freeze:I.mode==='replace'})){S.imp=null;S.vstack=[];toast(`Imported · program v${P().version}`);S.tab='lib';go(null)}}});
 // the generic "seg" action in app.js handles session fields; route the import-mode segment here
 const _seg=ACT.seg;ACT.seg=D=>D.k==='impMode'?ACT.impMode(D):_seg(D);
 

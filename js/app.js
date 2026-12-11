@@ -6,7 +6,7 @@
    Everything belongs to a profile (S.pid). Per-profile values are stored under "p:<profileId>:<key>".
    Legacy v1 data (localStorage "hybridAthleteLogV1") is copied, never deleted.
    ========================================================================= */
-const APP_VERSION='3.2.0', SCHEMA=3, LOG_SCHEMA=2, PROGRAM_SCHEMA=1;
+const APP_VERSION='3.3.0', SCHEMA=3, LOG_SCHEMA=2, PROGRAM_SCHEMA=1;
 const DB_NAME='hybrid-athlete', MIRROR='hybridAthleteV3Mirror', MIRROR_V2='hybridAthleteV2Mirror', ACTIVE_KEY='hybridAthleteActiveProfile', LEGACY='hybridAthleteLogV1', LEGACY_DRAFT='hybridAthleteDraftV1';
 
 /* ---------- helpers ---------- */

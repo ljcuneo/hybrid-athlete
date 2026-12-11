@@ -36,6 +36,23 @@ function canon(k){if(!k)return k;const m=libMap();if(m.has(k))return k;return _a
 function EX(id){if(!id)return null;const m=libMap();return m.get(id)||m.get(canon(id))||null}
 const exName=id=>{const x=EX(id);return x?x.name:String(id||'')};
 function findEx(name){const k=norm(name);if(!k)return null;const m=libMap();return m.get(k)||m.get(_alias.get(k))||null}
+// fuzzy match for names typed by people or written by Claude ("DB incline press", "Barbell Hip Thrusts (pause)").
+// → {x} a library exercise, {base} a near match with different equipment (make a new exercise from it), or null
+const EQ_WORDS={dumbbell:'dumbbell',barbell:'barbell',kettlebell:'kettlebell',cable:'cable',machine:'machine',band:'band',banded:'band',ring:'rings',landmine:'landmine',trap:'trapbar',hex:'trapbar',smith:'machine',rope:'cable',plate:'plate',medball:'medball'};
+const EX_SYN={db:'dumbbell',dbs:'dumbbell',kb:'kettlebell',kbs:'kettlebell',bb:'barbell',ohp:'overhead press',rdl:'romanian deadlift',sl:'single leg',bw:'bodyweight',bodyweight:'',bulgarians:'bulgarian split squat',bss:'bulgarian split squat',rfess:'bulgarian split squat',ghr:'nordic hamstring curl',med:'medball',ball:''};
+const EX_STOP=new Set(['the','a','an','with','and','of','on','each','per','side','sides','alternating','alt','slow','tempo','paused','pause','heavy','light','moderate','both','your','for','to','in','at','or','set','sets']);
+function exToks(s){s=String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[’']/g,'').replace(/\b(pull|push|chin|step|sit)[\s-]*ups?\b/g,'$1up').replace(/\bdead[\s-]*lifts?\b/g,'deadlift').replace(/\b(pull|push)[\s-]*downs?\b/g,'$1down').replace(/\bmed(?:icine)?[\s-]*ball\b/g,'medball');
+ const out=[];s.split(/[^a-z0-9]+/).forEach(w=>{if(!w)return;if(w in EX_SYN){EX_SYN[w].split(' ').forEach(v=>v&&out.push(v));return}if(w.length>=3&&w.endsWith('s')&&!w.endsWith('ss'))w=w.slice(0,-1);if(!EX_STOP.has(w))out.push(w)});return out}
+function matchEx(name){const x0=findEx(name)||findEx(String(name).replace(/\([^)]*\)/g,''));if(x0)return{x:x0};
+ const P=new Set(exToks(name));if(!P.size)return null;const pe=[...new Set([...P].map(w=>EQ_WORDS[w]).filter(Boolean))];let full=null,near=null;
+ libList().forEach(x=>{if(x.deleted)return;const vars=[x.name,...(x.aliases||[])].map(v=>[...new Set(exToks(v))]).filter(L=>L.length),allT=new Set(vars.flat());
+  const xeq=new Set([...eqGroups(x).flat(),...[...allT].map(w=>EQ_WORDS[w]).filter(Boolean)]),eqFit=pe.every(e=>xeq.has(e));
+  const extra=[...P].filter(w=>!allT.has(w)&&!(EQ_WORDS[w]&&xeq.has(EQ_WORDS[w])));
+  vars.forEach(L=>{const inter=L.filter(w=>P.has(w)).length,all=inter===L.length,jac=inter/(new Set([...L,...P]).size),sc=inter+jac;
+   const sub=[...P].every(w=>L.includes(w))&&jac>=.6;
+   if((all||sub)&&eqFit&&!extra.length){if(!full||sc>full.sc)full={x,sc}}
+   else if(all||(jac>=.5&&inter>=2)||[...P].every(w=>L.includes(w))){if(!near||sc>near.sc)near={x,sc}}})});
+ return full?{x:full.x}:near?{base:near.x,eq:pe}:null}
 const eqGroups=x=>(x.eq||[]).map(g=>String(g).split('|'));
 function eqOK(x,have){return eqGroups(x).every(g=>g.some(o=>o==='bodyweight'||have.includes(o)))}
 const eqText=x=>eqGroups(x).map(g=>g.map(o=>EQUIP[o]||o).join(' or ')).join(' + ')||'Bodyweight';

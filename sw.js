@@ -1,9 +1,9 @@
 // Hybrid Athlete service worker: network-first so updates show up immediately,
 // with a cached copy for the gym when there's no signal. It never touches your data.
 // Bump VERSION with every release (it must match APP_VERSION and the ?v= on the script tags in index.html).
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const CACHE = 'hybrid-athlete-v' + VERSION;
-const SCRIPTS = ['library', 'engine', 'app', 'editor', 'templates', 'profiles', 'ai', 'sync'].map(n => `./js/${n}.js?v=${VERSION}`);
+const SCRIPTS = ['library', 'engine', 'app', 'editor', 'templates', 'profiles', 'ai', 'paste', 'sync'].map(n => `./js/${n}.js?v=${VERSION}`);
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png', ...SCRIPTS];
 // sign-in/sync library (pinned version). Cached when possible; the app works without it (sync just waits).
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
